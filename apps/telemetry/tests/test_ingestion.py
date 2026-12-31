@@ -79,6 +79,17 @@ class TestBatchIngest:
         assert resp.data["accepted"] == 1
         assert resp.data["duplicates"] == 1
 
+    def test_batch_ingest_counts_only_new_readings_on_partial_resubmit(self, device_client):
+        now = timezone.now()
+        readings = [
+            _reading(idempotency_key=f"partial-{i}", recorded_at=(now + timedelta(seconds=i)).isoformat())
+            for i in range(3)
+        ]
+        device_client.post("/api/v1/telemetry/ingest/batch/", {"readings": readings[:2]}, format="json")
+        resp = device_client.post("/api/v1/telemetry/ingest/batch/", {"readings": readings}, format="json")
+        assert resp.data["accepted"] == 1
+        assert resp.data["duplicates"] == 2
+
     def test_batch_ingest_rejects_empty_list(self, device_client):
         resp = device_client.post("/api/v1/telemetry/ingest/batch/", {"readings": []}, format="json")
         assert resp.status_code == 400
